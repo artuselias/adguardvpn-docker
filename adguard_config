@@ -1,49 +1,50 @@
 #!/bin/bash
-#set -x
+set -Eeuo pipefail
+
 source /functions.sh
 
-if [[ -v ADGUARD_SEND_REPORTS ]]; then
-  adguardvpn-cli config set-telemetry "$ADGUARD_SEND_REPORTS"
-else
-  adguardvpn-cli config set-telemetry
+mkdir -p /config/.local/share
+write_var VPN_IP ""
+
+reports=${ADGUARD_SEND_REPORTS:-off}
+if [[ $reports != on && $reports != off ]]; then
+  echo "ADGUARD_SEND_REPORTS must be 'on' or 'off'." >&2
+  exit 1
+fi
+adguardvpn_cli config set-telemetry "$reports"
+
+if adguardvpn_cli status | grep -q '^You are not logged in'; then
+  adguardvpn_cli login
 fi
 
-adguardvpn-cli status
-
-if [[ $(adguardvpn-cli status | head -n 1) == "You are not logged in" ]]; then
-  adguardvpn-cli login
-fi
-
-if [[ $(adguardvpn-cli status | head -n 1) != "VPN is disconnected" ]]; then
-  adguardvpn-cli disconnect
-  sleep 5
-  if [[ $(adguardvpn-cli status | head -n 1) != "VPN is disconnected" ]]; then
-    echo "NOT DISCONNECTED AFTER DISCONNECT - THIS SHOULD NOT HAPPEN!!!"
-    docker stop $(hostname)
-  fi
+if vpn_is_connected; then
+  adguardvpn_cli disconnect
 fi
 
 HOST_IP=$(get_ip)
-write_var "HOST_IP" "$HOST_IP"
+write_var HOST_IP "$HOST_IP"
 
-if [[ -v ADGUARD_LOCATION ]]; then
-  adguardvpn-cli connect -y -l "$ADGUARD_LOCATION" &
+if [[ -n ${ADGUARD_LOCATION:-} ]]; then
+  adguardvpn_cli connect -y -l "$ADGUARD_LOCATION"
 else
-  adguardvpn-cli connect -y -f &
+  adguardvpn_cli connect -y -f
 fi
 
-sleep 5
+VPN_IP=
+deadline=$((SECONDS + 60))
+while (( SECONDS < deadline )); do
+  if vpn_is_connected; then
+    VPN_IP=$(get_ip || true)
+    if [[ -n $VPN_IP && $HOST_IP != "$VPN_IP" ]]; then
+      break
+    fi
+  fi
+  sleep 2
+done
 
-if [[ ! $(adguardvpn-cli status | head -n 1) =~ ^Connected\ to\ .* ]]; then
-  echo "Unable to connect to VPN, restarting..."
-  sleep 5
-  docker restart $(hostname)
+if ! vpn_is_connected || [[ -z $VPN_IP || $HOST_IP == "$VPN_IP" ]]; then
+  echo "VPN did not connect with a different public IP; refusing to start Transmission." >&2
+  exit 1
 fi
 
-VPN_IP=$(get_ip)
-write_var "VPN_IP" "$VPN_IP"
-
-if [[ -n ${var+x} && "$HOST_IP" == "$VPN_IP" ]]; then
-  echo "HOST_IP == VPN_IP THIS SHOULD NOT HAPPEN!!!"
-  docker stop $(hostname)
-fi
+write_var VPN_IP "$VPN_IP"
