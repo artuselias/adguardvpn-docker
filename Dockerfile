@@ -1,7 +1,9 @@
 FROM lscr.io/linuxserver/transmission:latest
 ARG ADGUARDVPN_VERSION=1.9.4
 
-RUN if ! command -v curl >/dev/null 2>&1; then apk add --no-cache curl; fi && \
+RUN sed -i 's|http://|https://|g' /etc/apk/repositories && \
+    apk add --no-cache nftables && \
+    if ! command -v curl >/dev/null 2>&1; then apk add --no-cache curl; fi && \
     install -d /custom-cont-init.d /etc/s6-overlay/s6-rc.d/svc-vpn-monitor && \
     curl -fsSLo /tmp/adguardvpn-install.sh \
       "https://raw.githubusercontent.com/AdguardTeam/AdGuardVPNCLI/v${ADGUARDVPN_VERSION}/scripts/release/install.sh" && \

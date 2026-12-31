@@ -4,12 +4,8 @@ source /functions.sh
 
 PORT=$(jq -er '.["rpc-port"] // 9091' /config/settings.json)
 while true; do
-    VPN_IP=$(read_var VPN_IP || true)
-    if [[ -n $VPN_IP ]] && vpn_is_connected; then
-        CURRENT_IP=$(get_ip || true)
-        if [[ -n $CURRENT_IP && $CURRENT_IP == "$VPN_IP" ]]; then
-            break
-        fi
+    if vpn_is_connected && vpn_tunnel_is_permitted; then
+        break
     fi
     sleep 4
 done

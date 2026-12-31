@@ -1,9 +1,11 @@
 # adguardvpn-docker
 
 Runs [AdGuard VPN CLI](https://github.com/AdguardTeam/AdGuardVPNCLI) and
-[Transmission](https://transmissionbt.com/) in one container. Transmission is
-started only after the VPN reports a connection and the public IP matches the
-verified VPN IP. A supervised monitor stops Transmission if either check fails.
+[Transmission](https://transmissionbt.com/) in one container. An nftables
+egress rule blocks Transmission traffic unless it leaves through the AdGuard
+VPN tunnel. A supervised monitor also stops Transmission when the VPN reports
+that it is disconnected. DNS requests from Transmission use AdGuard DNS and
+are routed through the VPN too.
 
 ## Requirements
 
@@ -49,6 +51,8 @@ The Transmission web interface is available on the host at
 <http://localhost:9091/transmission/web/>. It is bound to loopback by default;
 adjust the `9091` port binding if you intentionally need LAN access.
 Downloaded files are stored in the directory configured by `DOWNLOADS_PATH`.
+Torrent peer traffic is not published directly on a host port; inbound peers
+require VPN-provider port forwarding, which AdGuard VPN may not offer.
 
 Check the VPN and Transmission status with:
 
@@ -57,17 +61,20 @@ docker compose exec -e HOME=/config adguard-vpn adguardvpn-cli status
 docker compose ps
 ```
 
-If VPN verification fails, Transmission remains stopped. After resolving the
-VPN issue, restart the service to run the startup verification again:
+If VPN or firewall setup fails, Transmission remains stopped and its
+non-tunnel egress remains blocked by nftables. After resolving the issue,
+restart the service:
 
 ```sh
 docker compose restart adguard-vpn
 ```
 
-The checks are container-level guards, not a host firewall policy. A VPN loss
-can allow traffic until it is detected; deployments that require a strict
-zero-packet leak guarantee should additionally enforce egress restrictions at
-the host or network level.
+The firewall applies to Transmission's container user and permits replies to
+the Docker gateway for the loopback-bound web UI. DNS via Docker's local
+resolver is blocked for Transmission to avoid bypassing the tunnel; Compose
+configures AdGuard DNS directly instead. The VPN client itself can use the
+container's physical interface to reach its VPN endpoints. This is a
+container-level policy; it does not change firewall rules on the Docker host.
 
 ## Configuration
 

@@ -6,24 +6,18 @@ service=/run/service/svc-transmission
 state=unknown
 
 while true; do
-    expected_ip=$(read_var VPN_IP || true)
-    if [[ -n $expected_ip ]] && vpn_is_connected; then
-        current_ip=$(get_ip || true)
-        if [[ -n $current_ip && $current_ip == "$expected_ip" ]]; then
-            if [[ $state != running ]]; then
-                echo "VPN verified; enabling Transmission."
-                s6-svc -u "$service"
-                state=running
-            fi
-            sleep 4
-            continue
+    if vpn_is_connected && vpn_tunnel_is_permitted; then
+        if [[ $state != running ]]; then
+            echo "VPN connected with tunnel egress permitted; enabling Transmission."
+            s6-svc -u "$service"
+            state=running
         fi
-    fi
-
-    if [[ $state != stopped ]]; then
-        echo "VPN verification failed; stopping Transmission." >&2
-        s6-svc -d "$service"
-        state=stopped
+    else
+        if [[ $state != stopped ]]; then
+            echo "VPN unavailable; stopping Transmission. The firewall continues blocking its non-tunnel egress." >&2
+            s6-svc -d "$service"
+            state=stopped
+        fi
     fi
     sleep 4
 done
