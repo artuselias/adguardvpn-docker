@@ -136,14 +136,16 @@ project stopped from external use and inspect the startup logs. The VPN CLI
 route script is kept at
 `/config/.local/share/adguardvpn-cli/setup_routes.sh` to be root-owned and
 accessible only to root. The readiness check also verifies the TUN interface
-reported by `adguardvpn-cli status` and populates the nftables interface
-allow-set directly; it does not depend on the VPN CLI invoking the custom
-script's nftables command. Rebuild and recreate the container with the current
-image; the login state under `config/` is preserved. If the startup check still
-fails, inspect `sudo docker compose -f docker-compose.ugreen.yml logs` and
-confirm `adguardvpn-cli status` reports a connected TUN interface. Transmission
-and port `9091` intentionally stay unavailable until the TUN interface is up
-and allowed by the firewall.
+reported by `adguardvpn-cli status`. The CLI adds ANSI color codes inside that
+status line, so the container removes terminal formatting before parsing it.
+It populates the nftables interface allow-set directly; it does not depend on
+the VPN CLI invoking the custom script's nftables command. Rebuild and
+recreate the container with the current image; the login state under `config/`
+is preserved. If the startup check still fails, inspect
+`sudo docker compose -f docker-compose.ugreen.yml logs` and confirm
+`adguardvpn-cli status` reports a connected TUN interface. Transmission and
+port `9091` intentionally stay unavailable until the TUN interface is up and
+allowed by the firewall.
 
 If login reports `Failed to get auth link`, check the router resolver from the
 same Docker bridge network:

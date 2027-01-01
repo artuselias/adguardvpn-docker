@@ -7,7 +7,7 @@ adguardvpn_cli() {
 vpn_status_tun_interface() {
   local status_line interface_candidate
 
-  while IFS= read -r status_line; do
+  while IFS= read -r status_line || [[ -n $status_line ]]; do
     case "$status_line" in
       *"Connected to "*" in TUN mode, running on "*)
         interface_candidate=${status_line##*' in TUN mode, running on '}
@@ -44,16 +44,23 @@ vpn_active_tun_interface() {
 }
 
 vpn_is_connected() {
-  local status_file
+  local status_file normalized_status_file escape_char
   local parsed_interface
   local status_exit=0
   VPN_TUN_INTERFACE=
   status_file=$(mktemp)
+  normalized_status_file=$(mktemp)
   timeout 60 env HOME=/config /usr/local/bin/adguardvpn-cli status > "$status_file" 2>&1 || status_exit=$?
+  escape_char=$(printf '\033')
+  if ! sed -E "s/${escape_char}\\[[0-9;]*m//g" "$status_file" > "$normalized_status_file"; then
+    echo "Unable to remove terminal formatting from AdGuard VPN status output." >&2
+    rm -f "$status_file" "$normalized_status_file"
+    return 1
+  fi
   if (( status_exit == 0 )) &&
-    grep -Fq 'Connected to ' "$status_file" &&
-    grep -Fq ' in TUN mode, running on ' "$status_file"; then
-    if parsed_interface=$(vpn_status_tun_interface < "$status_file"); then
+    grep -Fq 'Connected to ' "$normalized_status_file" &&
+    grep -Fq ' in TUN mode, running on ' "$normalized_status_file"; then
+    if parsed_interface=$(vpn_status_tun_interface < "$normalized_status_file"); then
       VPN_TUN_INTERFACE=$parsed_interface
     elif parsed_interface=$(vpn_active_tun_interface); then
       VPN_TUN_INTERFACE=$parsed_interface
@@ -62,19 +69,19 @@ vpn_is_connected() {
     fi
   fi
   if [[ -n $VPN_TUN_INTERFACE ]]; then
-    rm -f "$status_file"
+    rm -f "$status_file" "$normalized_status_file"
     return 0
   fi
   if (( status_exit == 124 )); then
     echo "AdGuard VPN status probe timed out after 60 seconds." >&2
   elif (( status_exit != 0 )); then
     echo "AdGuard VPN status probe failed with exit code $status_exit:" >&2
-    cat "$status_file" >&2
+    cat "$normalized_status_file" >&2
   else
     echo "AdGuard VPN status did not report a connected TUN interface:" >&2
-    cat "$status_file" >&2
+    cat "$normalized_status_file" >&2
   fi
-  rm -f "$status_file"
+  rm -f "$status_file" "$normalized_status_file"
   return 1
 }
 
