@@ -30,18 +30,19 @@ privileged mode or mount the Docker socket.
    ```
 
    Set `PUID` and `PGID` in `.env` to the numeric owner/group shown for these
-   directories; they should all show the same pair.
+   directories; they should all show the same pair. These IDs belong to the
+   NAS account that owns the folders, not to a special Docker user.
    Downloads are saved in the project's `downloads` folder by default.
 2. Start the image:
 
    ```sh
-   docker compose up --build -d
+   sudo docker compose up --build -d
    ```
 
 3. Follow startup and authentication:
 
    ```sh
-   docker compose logs -f
+   sudo docker compose logs -f
    ```
 
    On first startup, AdGuard VPN CLI prints a login link. Open it in a browser
@@ -70,11 +71,13 @@ can vary by UGOS version and NAS model.
    configuration. It intentionally omits the Compose `build` block and
    `env_file` dependency so the UI does not need to resolve a build context or
    an untracked `.env` file while importing the configuration.
-2. Enable SSH in UGOS Pro and build the local image:
+2. Enable SSH in UGOS Pro and build the local image. If Docker commands return
+   a socket permission error unless run as root, prefix them with `sudo`; do
+   not switch to a guessed or newly-created `docker` account:
 
    ```sh
    cd /volume1/docker/adguardvpn-docker
-   docker build --network=host --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
+   sudo docker build --network=host --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
    ```
 
    Re-run this command after changing the AdGuard CLI version.
@@ -94,6 +97,7 @@ can vary by UGOS version and NAS model.
    ```sh
    cd /volume1/docker/adguardvpn-docker
    mkdir -p config downloads/complete downloads/incomplete
+   id
    stat -c '%u:%g %n' config downloads downloads/complete downloads/incomplete
    ```
 
@@ -101,8 +105,12 @@ can vary by UGOS version and NAS model.
    numeric IDs. Make sure `config`, `downloads`, and both download subfolders
    have the same owner/group and are writable by that account. If necessary,
    adjust ownership/permissions with UGOS File Manager or the NAS's supported
-   ACL tools; do not make the folders world-writable. Keep them on persistent
-   NAS storage.
+   ACL tools; do not make the folders world-writable. Do not use `sudo mkdir`
+   for these folders unless you also set their ownership/ACLs afterward:
+   `sudo` runs the Docker client as root but does not choose the container's
+   `PUID`/`PGID`. Keep the folders on persistent NAS storage. Do not set
+   `PUID=0`; if `stat` shows owner `0:0`, assign the folders to a regular NAS
+   account using UGOS File Manager/ACLs and use that account's numeric IDs.
 5. The default web port is loopback-only. If you want to open Transmission
    from another LAN device, change the `9091` mapping in
    `docker-compose.ugreen.yml` to `"9091:9091"` before starting. Restrict it to
@@ -117,10 +125,10 @@ If you prefer to deploy using SSH instead of the Docker app:
 
 ```sh
 cd /volume1/docker/adguardvpn-docker
-docker build --network=host --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
-docker compose -f docker-compose.ugreen.yml config
-docker compose -f docker-compose.ugreen.yml up -d
-docker compose -f docker-compose.ugreen.yml logs -f
+sudo docker build --network=host --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
+sudo docker compose -f docker-compose.ugreen.yml config
+sudo docker compose -f docker-compose.ugreen.yml up -d
+sudo docker compose -f docker-compose.ugreen.yml logs -f
 ```
 
 If the build still reports `DNS: transient error`, check name resolution from
@@ -135,8 +143,8 @@ To distinguish NAS DNS from Docker bridge DNS, compare a container on the
 default bridge with one using the NAS network:
 
 ```sh
-docker run --rm --network bridge --entrypoint /bin/busybox adguard-vpn:1.9.4 nslookup dl-cdn.alpinelinux.org
-docker run --rm --network host --entrypoint /bin/busybox adguard-vpn:1.9.4 nslookup dl-cdn.alpinelinux.org
+sudo docker run --rm --network bridge --entrypoint /bin/busybox adguard-vpn:1.9.4 nslookup dl-cdn.alpinelinux.org
+sudo docker run --rm --network host --entrypoint /bin/busybox adguard-vpn:1.9.4 nslookup dl-cdn.alpinelinux.org
 ```
 
 If the bridge query times out but the host-network query returns addresses,
@@ -178,8 +186,8 @@ require VPN-provider port forwarding, which AdGuard VPN may not offer.
 Check the VPN and Transmission status with:
 
 ```sh
-docker compose exec -e HOME=/config adguard-vpn adguardvpn-cli status
-docker compose ps
+sudo docker compose exec -e HOME=/config adguard-vpn adguardvpn-cli status
+sudo docker compose ps
 ```
 
 If VPN or firewall setup fails, Transmission remains stopped and its
@@ -187,7 +195,7 @@ non-tunnel egress remains blocked by nftables. After resolving the issue,
 restart the service:
 
 ```sh
-docker compose restart adguard-vpn
+sudo docker compose restart adguard-vpn
 ```
 
 The firewall applies to Transmission's container user and permits replies to
