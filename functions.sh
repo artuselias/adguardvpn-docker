@@ -4,6 +4,61 @@ adguardvpn_cli() {
   HOME=/config /usr/local/bin/adguardvpn-cli "$@"
 }
 
+configure_vpn_dns() {
+  local source_file=${1:-/config/.local/share/adguardvpn-cli/resolv.conf}
+  local target_file=${2:-/etc/resolv.conf}
+  local temp_file line directive server extra octet
+  local nameserver_count=0
+
+  if [[ ! -r $source_file ]]; then
+    echo "AdGuard VPN DNS configuration is missing or unreadable: $source_file" >&2
+    return 1
+  fi
+
+  temp_file=$(mktemp)
+  while IFS= read -r line || [[ -n $line ]]; do
+    read -r directive server extra <<<"$line"
+    [[ $directive == nameserver ]] || continue
+    if [[ -z ${server:-} || -n ${extra:-} ]]; then
+      echo "Invalid nameserver entry in $source_file." >&2
+      rm -f "$temp_file"
+      return 1
+    fi
+
+    if [[ $server =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+      IFS=. read -r -a octets <<<"$server"
+      for octet in "${octets[@]}"; do
+        if (( 10#$octet > 255 )); then
+          echo "Invalid IPv4 nameserver in $source_file: $server" >&2
+          rm -f "$temp_file"
+          return 1
+        fi
+      done
+    elif [[ $server != *:* || ! $server =~ ^[[:xdigit:]:]+$ ]]; then
+      echo "Invalid IP nameserver in $source_file: $server" >&2
+      rm -f "$temp_file"
+      return 1
+    fi
+
+    printf 'nameserver %s\n' "$server" >>"$temp_file"
+    nameserver_count=$((nameserver_count + 1))
+  done <"$source_file"
+
+  if (( nameserver_count == 0 )); then
+    echo "No nameserver entries found in $source_file." >&2
+    rm -f "$temp_file"
+    return 1
+  fi
+
+  if ! cat "$temp_file" >"$target_file"; then
+    echo "Unable to configure AdGuard VPN DNS in $target_file." >&2
+    rm -f "$temp_file"
+    return 1
+  fi
+  rm -f "$temp_file"
+  echo "Configured $nameserver_count AdGuard VPN DNS server(s) for container clients."
+}
+
 vpn_status_tun_interface() {
   local status_line interface_candidate
 

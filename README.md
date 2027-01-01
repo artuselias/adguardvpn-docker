@@ -302,11 +302,15 @@ sudo docker compose restart adguard-vpn
 
 The firewall applies to Transmission's container user and permits TCP packets
 from the configured RPC source port, allowing responses to local/LAN web UI
-clients without opening general egress. It blocks Transmission's queries to
-Docker's local DNS stub to prevent DNS forwarding outside the VPN; the VPN
-client itself can use the container's physical interface for its control-plane
-requests and tunnel setup. This is a container-level policy; it does not
-change firewall rules on the Docker host.
+clients without opening general egress. Once the VPN is up, the init script
+copies the DNS servers supplied by AdGuard VPN into the container resolver and
+verifies a DNS lookup as the Transmission user. This avoids Docker's
+`127.0.0.11` DNS stub, which would otherwise forward queries outside the
+container tunnel; direct DNS traffic from Transmission is allowed only when it
+leaves through the VPN interface. Before the VPN connects, the original Docker
+resolver remains available to the VPN CLI for its control-plane connection.
+This is a container-level policy; it does not change firewall rules on the
+Docker host.
 
 ## Configuration
 

@@ -109,6 +109,11 @@ fi
 deadline=$((SECONDS + 60))
 while (( SECONDS < deadline )); do
   if vpn_is_connected && vpn_tunnel_is_permitted; then
+    configure_vpn_dns
+    if ! timeout 15 s6-setuidgid abc getent hosts example.com >/dev/null; then
+      echo "DNS lookup through AdGuard VPN failed; Transmission remains blocked." >&2
+      exit 1
+    fi
     exit 0
   fi
   sleep 2
