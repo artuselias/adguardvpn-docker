@@ -22,15 +22,43 @@ vpn_status_tun_interface() {
   return 1
 }
 
+vpn_active_tun_interface() {
+  local network_interfaces=${1:-/sys/class/net}
+  local interface_path interface_candidate link_info
+  local active_interface=
+
+  for interface_path in "$network_interfaces"/tun*; do
+    [[ -e $interface_path ]] || continue
+    interface_candidate=${interface_path##*/}
+    [[ $interface_candidate =~ ^[[:alnum:]_.-]+$ ]] || continue
+    link_info=$(ip link show dev "$interface_candidate" 2>/dev/null) || continue
+    grep -Eq '<([^>]*,)?UP([,>])' <<<"$link_info" || continue
+    if [[ -n $active_interface ]]; then
+      return 1
+    fi
+    active_interface=$interface_candidate
+  done
+
+  [[ -n $active_interface ]] || return 1
+  printf '%s\n' "$active_interface"
+}
+
 vpn_is_connected() {
   local status_file
+  local parsed_interface
   local status_exit=0
   VPN_TUN_INTERFACE=
   status_file=$(mktemp)
   timeout 60 env HOME=/config /usr/local/bin/adguardvpn-cli status > "$status_file" 2>&1 || status_exit=$?
-  if (( status_exit == 0 )); then
+  if (( status_exit == 0 )) &&
+    grep -Fq 'Connected to ' "$status_file" &&
+    grep -Fq ' in TUN mode, running on ' "$status_file"; then
     if parsed_interface=$(vpn_status_tun_interface < "$status_file"); then
       VPN_TUN_INTERFACE=$parsed_interface
+    elif parsed_interface=$(vpn_active_tun_interface); then
+      VPN_TUN_INTERFACE=$parsed_interface
+    else
+      echo "AdGuard VPN reports TUN connected, but no unique active tun* interface was found." >&2
     fi
   fi
   if [[ -n $VPN_TUN_INTERFACE ]]; then
