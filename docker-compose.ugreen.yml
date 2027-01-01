@@ -1,0 +1,19 @@
+services:
+    adguard-vpn:
+        image: adguard-vpn:1.9.4
+        ports:
+            - "127.0.0.1:9091:9091"
+        cap_add:
+            - NET_ADMIN
+        devices:
+            - /dev/net/tun:/dev/net/tun
+        dns:
+            - 94.140.14.14
+            - 94.140.15.15
+        environment:
+            ADGUARD_SEND_REPORTS: "off"
+            ADGUARD_LOCATION: ""
+        volumes:
+            - ./config:/config
+            - ./downloads:/downloads
+        restart: unless-stopped

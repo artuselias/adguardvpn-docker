@@ -13,10 +13,11 @@ services:
         dns:
             - 94.140.14.14
             - 94.140.15.15
-        env_file:
-            - .env
+        environment:
+            ADGUARD_SEND_REPORTS: "${ADGUARD_SEND_REPORTS:-off}"
+            ADGUARD_LOCATION: "${ADGUARD_LOCATION:-}"
         volumes:
             - ./config:/config
-            - "${DOWNLOADS_PATH}:/downloads"
+            - ./downloads:/downloads
         image: adguard-vpn
         restart: unless-stopped

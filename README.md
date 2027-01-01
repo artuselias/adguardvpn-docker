@@ -19,17 +19,16 @@ privileged mode or mount the Docker socket.
 
 ## Setup
 
-1. Copy `.env.example` to `.env`.
-2. Set `DOWNLOADS_PATH` to an existing host directory. Optionally select an
-   AdGuard location with `ADGUARD_LOCATION` and choose whether to send reports
-   with `ADGUARD_SEND_REPORTS`.
-3. Start the image:
+1. Optionally copy `.env.example` to `.env` to override
+   `ADGUARD_LOCATION` or `ADGUARD_SEND_REPORTS`. Downloads are saved in the
+   project's `downloads` folder by default.
+2. Start the image:
 
    ```sh
    docker compose up --build -d
    ```
 
-4. Follow startup and authentication:
+3. Follow startup and authentication:
 
    ```sh
    docker compose logs -f
@@ -49,18 +48,26 @@ The LinuxServer Transmission base image follows its `latest` tag.
 
 Use the Docker app's **Project** (Compose stack), not its manually-created
 single-container form. The stack needs the complete project folder because it
-builds a local image and includes custom startup scripts. A
+includes custom startup scripts. A
 [community report for a DXP2800](https://github.com/FabioCuccaro/ugreen_tailscale/blob/main/docker-compose.yml)
 confirms UGOS accepted Compose `devices` and `cap_add` there; exact UI behavior
 can vary by UGOS version and NAS model.
 
 1. In the Docker app, create a Project and choose a project directory on a
    storage volume, for example `/volume1/docker/adguardvpn-docker`. Put the
-   repository files there, including `Dockerfile` and `docker-compose.yml`.
-   Do not paste only the Compose YAML: the local build context is required.
-2. Create `.env` in that directory. Set `DOWNLOADS_PATH` to an existing
-   absolute folder on the NAS, for example `/volume1/downloads`. Do not use a
-   path from another computer.
+   repository files there, including `Dockerfile` and
+   `docker-compose.ugreen.yml`. Select that file as the project's Compose
+   configuration. It intentionally omits the Compose `build` block and
+   `env_file` dependency so the UI does not need to resolve a build context or
+   an untracked `.env` file while importing the configuration.
+2. Enable SSH in UGOS Pro and build the local image:
+
+   ```sh
+   cd /volume1/docker/adguardvpn-docker
+   docker build --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
+   ```
+
+   Re-run this command after changing the AdGuard CLI version.
 3. Before starting the project, verify over SSH that the NAS exposes the TUN
    device:
 
@@ -68,24 +75,26 @@ can vary by UGOS version and NAS model.
    test -c /dev/net/tun && echo "TUN device available"
    ```
 
-4. The default web port is loopback-only. If you want to open Transmission
+4. Downloads and config are saved under the project's `downloads/` and
+   `config/` directories. Keep the project on persistent NAS storage.
+5. The default web port is loopback-only. If you want to open Transmission
    from another LAN device, change the `9091` mapping in
-   `docker-compose.yml` to `"9091:9091"` before starting, then restrict access
-   to your trusted LAN using the NAS firewall. Do not expose it to the Internet.
-5. Start/build the Project in the Docker app. The compose service must retain
+   `docker-compose.ugreen.yml` to `"9091:9091"` before starting. Restrict it to
+   your trusted LAN in the NAS firewall; do not expose it to the Internet.
+6. Deploy the Project in the Docker app. The Compose service must retain
    both `devices: /dev/net/tun:/dev/net/tun` and `cap_add: NET_ADMIN`; do not
    replace them with `privileged: true`.
-6. Follow the first-run login link in the project logs. Open Transmission from
+7. Follow the first-run login link in the project logs. Open Transmission from
    a computer on your LAN using `http://<NAS-LAN-IP>:9091/transmission/web/`.
 
-If the Docker app cannot build the local project or rejects Compose fields,
-enable SSH in UGOS Pro and run the project's Compose commands from its folder:
+If you prefer to deploy using SSH instead of the Docker app:
 
 ```sh
 cd /volume1/docker/adguardvpn-docker
-docker compose config
-docker compose up --build -d
-docker compose logs -f
+docker build --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
+docker compose -f docker-compose.ugreen.yml config
+docker compose -f docker-compose.ugreen.yml up -d
+docker compose -f docker-compose.ugreen.yml logs -f
 ```
 
 If `/dev/net/tun` is missing or the NAS kernel refuses `NET_ADMIN`, this
@@ -98,7 +107,7 @@ supported NAS/kernel or run the VPN gateway on a separate Linux host.
 The Transmission web interface is available on the host at
 <http://localhost:9091/transmission/web/>. It is bound to loopback by default;
 adjust the `9091` port binding if you intentionally need LAN access.
-Downloaded files are stored in the directory configured by `DOWNLOADS_PATH`.
+Downloaded files are stored in the project's `downloads` directory by default.
 Torrent peer traffic is not published directly on a host port; inbound peers
 require VPN-provider port forwarding, which AdGuard VPN may not offer.
 
@@ -128,7 +137,11 @@ container-level policy; it does not change firewall rules on the Docker host.
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `DOWNLOADS_PATH` | Yes | Not set | Host directory mounted at `/downloads`. |
 | `ADGUARDVPN_VERSION` | No | `1.9.4` | AdGuard VPN CLI release used at build time. |
 | `ADGUARD_LOCATION` | No | Fastest | VPN country, city, or ISO code. |
 | `ADGUARD_SEND_REPORTS` | No | `off` | Set to `on` to send AdGuard reports. |
+
+Change the relative `./downloads:/downloads` bind in the selected Compose file
+if downloads should be stored in a different NAS directory. In
+`docker-compose.ugreen.yml`, set `ADGUARD_LOCATION` and
+`ADGUARD_SEND_REPORTS` directly in the `environment` section.
