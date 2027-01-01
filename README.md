@@ -68,6 +68,11 @@ can vary by UGOS version and NAS model.
    ```
 
    Re-run this command after changing the AdGuard CLI version.
+   The build retries temporary Alpine DNS/package-index failures. If it still
+   fails with `DNS: transient error`, check the NAS's own DNS and Internet
+   connectivity, then rerun the build. The `dns:` entries in the Compose file
+   apply only after the container starts; they do not configure DNS for image
+   builds.
 3. Before starting the project, verify over SSH that the NAS exposes the TUN
    device:
 

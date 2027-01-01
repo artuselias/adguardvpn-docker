@@ -2,10 +2,17 @@ FROM lscr.io/linuxserver/transmission:latest
 ARG ADGUARDVPN_VERSION=1.9.4
 
 RUN sed -i 's|http://|https://|g' /etc/apk/repositories && \
-    apk add --no-cache nftables && \
+    for attempt in 1 2 3 4 5; do \
+      if apk add --no-cache nftables; then break; fi; \
+      if [ "$attempt" -eq 5 ]; then \
+        echo "Unable to install nftables after 5 attempts; check build-time DNS and network access." >&2; \
+        exit 1; \
+      fi; \
+      sleep "$attempt"; \
+    done && \
     if ! command -v curl >/dev/null 2>&1; then apk add --no-cache curl; fi && \
     install -d /custom-cont-init.d /etc/s6-overlay/s6-rc.d/svc-vpn-monitor && \
-    curl -fsSLo /tmp/adguardvpn-install.sh \
+    curl --retry 5 --retry-all-errors --retry-delay 2 -fsSLo /tmp/adguardvpn-install.sh \
       "https://raw.githubusercontent.com/AdguardTeam/AdGuardVPNCLI/v${ADGUARDVPN_VERSION}/scripts/release/install.sh" && \
     USER=root sh /tmp/adguardvpn-install.sh -V "${ADGUARDVPN_VERSION}" -a n && \
     ln -s /opt/adguardvpn_cli/adguardvpn-cli /usr/local/bin/adguardvpn-cli && \
