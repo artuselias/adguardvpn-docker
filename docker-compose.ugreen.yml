@@ -13,6 +13,8 @@ services:
         environment:
             ADGUARD_SEND_REPORTS: "off"
             ADGUARD_LOCATION: ""
+            PUID: "1000"
+            PGID: "1000"
         volumes:
             - ./config:/config
             - ./downloads:/downloads

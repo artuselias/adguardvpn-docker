@@ -16,6 +16,8 @@ services:
         environment:
             ADGUARD_SEND_REPORTS: "${ADGUARD_SEND_REPORTS:-off}"
             ADGUARD_LOCATION: "${ADGUARD_LOCATION:-}"
+            PUID: "${PUID:-1000}"
+            PGID: "${PGID:-1000}"
         volumes:
             - ./config:/config
             - ./downloads:/downloads

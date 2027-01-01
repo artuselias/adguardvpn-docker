@@ -20,8 +20,18 @@ privileged mode or mount the Docker socket.
 ## Setup
 
 1. Optionally copy `.env.example` to `.env` to override
-   `ADGUARD_LOCATION` or `ADGUARD_SEND_REPORTS`. Downloads are saved in the
-   project's `downloads` folder by default.
+   `ADGUARD_LOCATION`, `ADGUARD_SEND_REPORTS`, `PUID`, or `PGID`. Before first
+   start, create the persistent directories and ensure they are writable by
+   the configured UID/GID:
+
+   ```sh
+   mkdir -p config downloads/complete downloads/incomplete
+   stat -c '%u:%g %n' config downloads downloads/complete downloads/incomplete
+   ```
+
+   Set `PUID` and `PGID` in `.env` to the numeric owner/group shown for these
+   directories; they should all show the same pair.
+   Downloads are saved in the project's `downloads` folder by default.
 2. Start the image:
 
    ```sh
@@ -78,8 +88,21 @@ can vary by UGOS version and NAS model.
    test -c /dev/net/tun && echo "TUN device available"
    ```
 
-4. Downloads and config are saved under the project's `downloads/` and
-   `config/` directories. Keep the project on persistent NAS storage.
+4. Create the bind-mount directories before deploying, and check their numeric
+   owner/group IDs:
+
+   ```sh
+   cd /volume1/docker/adguardvpn-docker
+   mkdir -p config downloads/complete downloads/incomplete
+   stat -c '%u:%g %n' config downloads downloads/complete downloads/incomplete
+   ```
+
+   Edit `PUID` and `PGID` in `docker-compose.ugreen.yml` to the matching
+   numeric IDs. Make sure `config`, `downloads`, and both download subfolders
+   have the same owner/group and are writable by that account. If necessary,
+   adjust ownership/permissions with UGOS File Manager or the NAS's supported
+   ACL tools; do not make the folders world-writable. Keep them on persistent
+   NAS storage.
 5. The default web port is loopback-only. If you want to open Transmission
    from another LAN device, change the `9091` mapping in
    `docker-compose.ugreen.yml` to `"9091:9091"` before starting. Restrict it to
@@ -129,6 +152,20 @@ deployment cannot provide the required VPN tunnel and firewall on that model/
 configuration. Do not work around that by enabling privileged mode; use a
 supported NAS/kernel or run the VPN gateway on a separate Linux host.
 
+### Fixing Transmission download-folder warnings
+
+The LinuxServer Transmission image expects both `/downloads/complete` and
+`/downloads/incomplete` to exist. It also tries to set the mounted folders'
+owner to its `abc` user. On NAS filesystems where Docker cannot change bind
+mount ownership, this produces the `stat cannot statx` and `Permissions could
+not be set` messages. Create the folders before starting and set `PUID` /
+`PGID` to their existing NAS owner/group as described above; do not use
+`chmod 777`.
+
+If the project is already deployed, stop it first, create the missing folders,
+correct the IDs/ACLs, update `PUID`/`PGID`, then redeploy. Keep the existing
+`config/` directory; it contains the Transmission and VPN state.
+
 ## Use and verification
 
 The Transmission web interface is available on the host at
@@ -167,6 +204,7 @@ container-level policy; it does not change firewall rules on the Docker host.
 | `ADGUARDVPN_VERSION` | No | `1.9.4` | AdGuard VPN CLI release used at build time. |
 | `ADGUARD_LOCATION` | No | Fastest | VPN country, city, or ISO code. |
 | `ADGUARD_SEND_REPORTS` | No | `off` | Set to `on` to send AdGuard reports. |
+| `PUID` / `PGID` | No | `1000` | Numeric owner/group used by the LinuxServer Transmission process; set these to match the bind-mounted directories. |
 
 Change the relative `./downloads:/downloads` bind in the selected Compose file
 if downloads should be stored in a different NAS directory. In
