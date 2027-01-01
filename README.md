@@ -130,6 +130,20 @@ can vary by UGOS version and NAS model.
    Port `9091` is available only after the VPN is authorized and its tunnel
    firewall setup succeeds.
 
+If the logs show `Successfully Connected` followed by
+`VPN connection or tunnel firewall setup did not become ready`, keep the
+project stopped from external use and inspect the startup logs. The VPN CLI
+requires its custom route script at
+`/config/.local/share/adguardvpn-cli/setup_routes.sh` to be root-owned and
+accessible only to root. Older image versions did not enforce those
+permissions, which may prevent the CLI from applying tunnel routes even after
+the VPN reports connected. Rebuild and recreate the container with the current
+image; the login state under `config/` is preserved. The image also replaces
+routes idempotently on reconnect. If the startup check still fails, inspect
+`sudo docker compose -f docker-compose.ugreen.yml logs` for route-script or
+nftables errors. Transmission and port `9091` intentionally stay unavailable
+until the route script and tunnel firewall checks succeed.
+
 If login reports `Failed to get auth link`, check the router resolver from the
 same Docker bridge network:
 

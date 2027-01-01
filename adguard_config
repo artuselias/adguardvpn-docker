@@ -36,7 +36,8 @@ EOF
 
 data_dir=/config/.local/share/adguardvpn-cli
 route_script=$data_dir/setup_routes.sh
-mkdir -p "$data_dir"
+install -d -o root -g root -m 0700 /config/.local /config/.local/share "$data_dir"
+rm -f "$route_script"
 cat > "$route_script" <<'EOF'
 #!/bin/sh
 set -eu
@@ -49,14 +50,15 @@ case "$tun_if" in
     ;;
 esac
 
-ip route add 0.0.0.0/1 dev "$tun_if"
-ip route add 128.0.0.0/1 dev "$tun_if"
-ip -6 route add 2000::/3 dev "$tun_if" || true
+ip route replace 0.0.0.0/1 dev "$tun_if"
+ip route replace 128.0.0.0/1 dev "$tun_if"
+ip -6 route replace 2000::/3 dev "$tun_if" || true
 
 nft flush set inet adguardvpn vpn_interfaces
 nft add element inet adguardvpn vpn_interfaces "{ \"$tun_if\" }"
 EOF
-chmod 755 "$route_script"
+chown root:root "$route_script"
+chmod 700 "$route_script"
 
 adguardvpn_cli config set-mode tun
 adguardvpn_cli config set-tun-routing-mode script
