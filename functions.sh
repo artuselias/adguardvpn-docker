@@ -5,17 +5,32 @@ adguardvpn_cli() {
 }
 
 vpn_is_connected() {
-  local status_file
+  local status_file status_line connected_tun_pattern
   local status_exit=0
   VPN_TUN_INTERFACE=
   status_file=$(mktemp)
-  timeout 20 env HOME=/config /usr/local/bin/adguardvpn-cli status > "$status_file" 2>&1 || status_exit=$?
+  timeout 60 env HOME=/config /usr/local/bin/adguardvpn-cli status > "$status_file" 2>&1 || status_exit=$?
   if (( status_exit == 0 )); then
-    VPN_TUN_INTERFACE=$(sed -nE 's/^Connected to .* in TUN mode, running on ([[:alnum:]_.-]+)$/\1/p' "$status_file")
+    connected_tun_pattern='^Connected to .* in TUN mode, running on ([[:alnum:]_.-]+)$'
+    while IFS= read -r status_line; do
+      if [[ $status_line =~ $connected_tun_pattern ]]; then
+        VPN_TUN_INTERFACE=${BASH_REMATCH[1]}
+        break
+      fi
+    done < "$status_file"
   fi
   if [[ -n $VPN_TUN_INTERFACE ]]; then
     rm -f "$status_file"
     return 0
+  fi
+  if (( status_exit == 124 )); then
+    echo "AdGuard VPN status probe timed out after 60 seconds." >&2
+  elif (( status_exit != 0 )); then
+    echo "AdGuard VPN status probe failed with exit code $status_exit:" >&2
+    cat "$status_file" >&2
+  else
+    echo "AdGuard VPN status did not report a connected TUN interface:" >&2
+    cat "$status_file" >&2
   fi
   rm -f "$status_file"
   return 1
