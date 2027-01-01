@@ -64,15 +64,13 @@ can vary by UGOS version and NAS model.
 
    ```sh
    cd /volume1/docker/adguardvpn-docker
-   docker build --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
+   docker build --network=host --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
    ```
 
    Re-run this command after changing the AdGuard CLI version.
-   The build retries temporary Alpine DNS/package-index failures. If it still
-   fails with `DNS: transient error`, check the NAS's own DNS and Internet
-   connectivity, then rerun the build. The `dns:` entries in the Compose file
-   apply only after the container starts; they do not configure DNS for image
-   builds.
+   `--network=host` lets build steps use the NAS network rather than Docker's
+   build-network DNS. The Compose `dns:` entries apply only after the service
+   starts; they do not configure DNS for image builds.
 3. Before starting the project, verify over SSH that the NAS exposes the TUN
    device:
 
@@ -96,11 +94,25 @@ If you prefer to deploy using SSH instead of the Docker app:
 
 ```sh
 cd /volume1/docker/adguardvpn-docker
-docker build --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
+docker build --network=host --build-arg ADGUARDVPN_VERSION=1.9.4 -t adguard-vpn:1.9.4 .
 docker compose -f docker-compose.ugreen.yml config
 docker compose -f docker-compose.ugreen.yml up -d
 docker compose -f docker-compose.ugreen.yml logs -f
 ```
+
+If the build still reports `DNS: transient error`, check name resolution from
+the NAS over SSH:
+
+```sh
+getent hosts dl-cdn.alpinelinux.org
+cat /etc/resolv.conf
+```
+
+If `getent` returns no address, correct the NAS DNS settings in UGOS/network
+configuration and retry the build. The `nftables: no such package` message in
+this case is a follow-on error: APK could not download its package indexes, so
+it cannot see the package list. Repeating the build without fixing DNS will
+not help.
 
 If `/dev/net/tun` is missing or the NAS kernel refuses `NET_ADMIN`, this
 deployment cannot provide the required VPN tunnel and firewall on that model/
