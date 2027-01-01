@@ -108,11 +108,21 @@ getent hosts dl-cdn.alpinelinux.org
 cat /etc/resolv.conf
 ```
 
-If `getent` returns no address, correct the NAS DNS settings in UGOS/network
-configuration and retry the build. The `nftables: no such package` message in
-this case is a follow-on error: APK could not download its package indexes, so
-it cannot see the package list. Repeating the build without fixing DNS will
-not help.
+To distinguish NAS DNS from Docker bridge DNS, compare a container on the
+default bridge with one using the NAS network:
+
+```sh
+docker run --rm --network bridge --entrypoint /bin/busybox adguard-vpn:1.9.4 nslookup dl-cdn.alpinelinux.org
+docker run --rm --network host --entrypoint /bin/busybox adguard-vpn:1.9.4 nslookup dl-cdn.alpinelinux.org
+```
+
+If the bridge query times out but the host-network query returns addresses,
+Docker's bridge/embedded DNS forwarding is failing even though the NAS can
+reach its configured resolver. Keep `--network=host` for the image build; a
+host-level fix requires correcting Docker/UGOS DNS forwarding or its firewall.
+If the host-network query also fails, fix the NAS DNS or Internet connection.
+In either case, `nftables: no such package` is only a follow-on error: APK
+could not download its package indexes, so it cannot see the package list.
 
 If `/dev/net/tun` is missing or the NAS kernel refuses `NET_ADMIN`, this
 deployment cannot provide the required VPN tunnel and firewall on that model/
