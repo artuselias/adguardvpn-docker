@@ -4,20 +4,34 @@ adguardvpn_cli() {
   HOME=/config /usr/local/bin/adguardvpn-cli "$@"
 }
 
+vpn_status_tun_interface() {
+  local status_line interface_candidate
+
+  while IFS= read -r status_line; do
+    case "$status_line" in
+      *"Connected to "*" in TUN mode, running on "*)
+        interface_candidate=${status_line##*' in TUN mode, running on '}
+        interface_candidate=${interface_candidate%%[^[:alnum:]_.-]*}
+        case "$interface_candidate" in
+          ''|*[![:alnum:]_.-]*) continue ;;
+          *) printf '%s\n' "$interface_candidate"; return 0 ;;
+        esac
+        ;;
+    esac
+  done
+  return 1
+}
+
 vpn_is_connected() {
-  local status_file status_line connected_tun_pattern
+  local status_file
   local status_exit=0
   VPN_TUN_INTERFACE=
   status_file=$(mktemp)
   timeout 60 env HOME=/config /usr/local/bin/adguardvpn-cli status > "$status_file" 2>&1 || status_exit=$?
   if (( status_exit == 0 )); then
-    connected_tun_pattern='Connected to .* in TUN mode, running on ([[:alnum:]_.-]+)'
-    while IFS= read -r status_line; do
-      if [[ $status_line =~ $connected_tun_pattern ]]; then
-        VPN_TUN_INTERFACE=${BASH_REMATCH[1]}
-        break
-      fi
-    done < "$status_file"
+    if parsed_interface=$(vpn_status_tun_interface < "$status_file"); then
+      VPN_TUN_INTERFACE=$parsed_interface
+    fi
   fi
   if [[ -n $VPN_TUN_INTERFACE ]]; then
     rm -f "$status_file"
