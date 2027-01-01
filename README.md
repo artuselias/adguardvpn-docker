@@ -312,6 +312,14 @@ resolver remains available to the VPN CLI for its control-plane connection.
 This is a container-level policy; it does not change firewall rules on the
 Docker host.
 
+The init script creates `/watch` for Transmission's optional torrent watch
+directory, avoiding an inotify warning when no host watch-folder mount is
+configured. The `sendto: Operation not permitted` message is separate: the
+firewall's final drop rule intentionally rejects Transmission packets routed
+outside the VPN interface. Do not remove that rule to silence the message;
+identify which destination/interface is being denied before changing the
+policy.
+
 ## Configuration
 
 | Variable | Required | Default | Description |
