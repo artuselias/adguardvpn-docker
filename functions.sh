@@ -11,7 +11,7 @@ vpn_is_connected() {
   status_file=$(mktemp)
   timeout 60 env HOME=/config /usr/local/bin/adguardvpn-cli status > "$status_file" 2>&1 || status_exit=$?
   if (( status_exit == 0 )); then
-    connected_tun_pattern='^[[:space:]]*Connected to .* in TUN mode, running on ([[:alnum:]_.-]+)'
+    connected_tun_pattern='Connected to .* in TUN mode, running on ([[:alnum:]_.-]+)'
     while IFS= read -r status_line; do
       if [[ $status_line =~ $connected_tun_pattern ]]; then
         VPN_TUN_INTERFACE=${BASH_REMATCH[1]}
