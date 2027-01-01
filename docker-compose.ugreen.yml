@@ -2,7 +2,7 @@ services:
     adguard-vpn:
         image: adguard-vpn:1.9.4
         ports:
-            - "127.0.0.1:9091:9091"
+            - "9091:9091"
         cap_add:
             - NET_ADMIN
         devices:

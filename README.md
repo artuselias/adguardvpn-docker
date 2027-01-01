@@ -111,15 +111,27 @@ can vary by UGOS version and NAS model.
    `PUID`/`PGID`. Keep the folders on persistent NAS storage. Do not set
    `PUID=0`; if `stat` shows owner `0:0`, assign the folders to a regular NAS
    account using UGOS File Manager/ACLs and use that account's numeric IDs.
-5. The default web port is loopback-only. If you want to open Transmission
-   from another LAN device, change the `9091` mapping in
-   `docker-compose.ugreen.yml` to `"9091:9091"` before starting. Restrict it to
-   your trusted LAN in the NAS firewall; do not expose it to the Internet.
+5. The UGREEN Compose file publishes port `9091` on the NAS interfaces for
+   access from your LAN. Restrict it to your trusted LAN in the NAS firewall;
+   do not expose it to the Internet.
 6. Deploy the Project in the Docker app. The Compose service must retain
    both `devices: /dev/net/tun:/dev/net/tun` and `cap_add: NET_ADMIN`; do not
    replace them with `privileged: true`.
 7. Follow the first-run login link in the project logs. Open Transmission from
    a computer on your LAN using `http://<NAS-LAN-IP>:9091/transmission/web/`.
+   Port `9091` is available only after the VPN is authorized and its tunnel
+   firewall setup succeeds.
+
+If the logs stop after printing AdGuard VPN configuration and no login link
+appears, check the CLI's own log for DNS/control-plane errors:
+
+```sh
+sudo docker exec adguard-vpn-1 tail -n 100 /config/.local/share/adguardvpn-cli/app.log
+```
+
+The startup now bounds the status check and logs a specific timeout rather than
+silently waiting. A timed-out status check prevents Transmission from starting;
+resolve AdGuard VPN endpoint connectivity before retrying.
 
 If you prefer to deploy using SSH instead of the Docker app:
 
@@ -177,8 +189,9 @@ correct the IDs/ACLs, update `PUID`/`PGID`, then redeploy. Keep the existing
 ## Use and verification
 
 The Transmission web interface is available on the host at
-<http://localhost:9091/transmission/web/>. It is bound to loopback by default;
-adjust the `9091` port binding if you intentionally need LAN access.
+<http://localhost:9091/transmission/web/>. The standard Compose file binds it
+to loopback; the UGREEN-specific file publishes it on the NAS interfaces for
+LAN access.
 Downloaded files are stored in the project's `downloads` directory by default.
 Torrent peer traffic is not published directly on a host port; inbound peers
 require VPN-provider port forwarding, which AdGuard VPN may not offer.
