@@ -148,6 +148,41 @@ unfiltered resolver. Edit the Project's Compose configuration in the UGREEN
 app and redeploy/recreate the service so the DNS change takes effect. No image
 rebuild is needed.
 
+If DNS succeeds but login still says `Failed to get auth link`, test HTTPS/TLS
+from both Docker bridge networking and the NAS host network:
+
+```sh
+sudo docker run --rm --network bridge --dns 192.168.2.1 \
+  --entrypoint /bin/sh adguard-vpn:1.9.4 -c '
+    for host in api.adguard.io auth.adguard.io example.com; do
+      echo "=== $host ==="
+      curl -sS --connect-timeout 15 --max-time 25 -o /dev/null \
+        -w "DNS=%{time_namelookup}s TCP=%{time_connect}s TLS=%{time_appconnect}s HTTP=%{http_code}\n" \
+        "https://$host/"
+      echo "curl exit=$?"
+    done'
+
+sudo docker run --rm --network host \
+  --entrypoint /bin/sh adguard-vpn:1.9.4 -c '
+    for host in api.adguard.io auth.adguard.io example.com; do
+      echo "=== $host ==="
+      curl -sS --connect-timeout 15 --max-time 25 -o /dev/null \
+        -w "DNS=%{time_namelookup}s TCP=%{time_connect}s TLS=%{time_appconnect}s HTTP=%{http_code}\n" \
+        "https://$host/"
+      echo "curl exit=$?"
+    done'
+```
+
+An HTTP response (including 404 from an API root) means DNS, TCP, and TLS
+completed. `HTTP=000` with `TLS=0.000000s` and an SSL timeout means TCP
+connected but the TLS handshake did not finish; that is not a DNS failure.
+If the host-network test succeeds while bridge networking fails, investigate
+Docker/UGOS forwarding or firewall rules. If both networks fail for AdGuard
+hosts but succeed for `example.com`, the router/ISP or an upstream filter may
+be interfering with those HTTPS endpoints. Do not disable TLS certificate
+verification. A similar failure has been reported upstream in
+[AdGuard VPN CLI issue #210](https://github.com/AdguardTeam/AdGuardVPNCLI/issues/210).
+
 To see container logs, use the Compose project from its directory rather than
 assuming a generated container name:
 
