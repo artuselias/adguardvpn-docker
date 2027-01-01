@@ -122,16 +122,17 @@ can vary by UGOS version and NAS model.
    Port `9091` is available only after the VPN is authorized and its tunnel
    firewall setup succeeds.
 
-If the logs stop after printing AdGuard VPN configuration and no login link
-appears, check the CLI's own log for DNS/control-plane errors:
+If the logs stop after printing AdGuard VPN configuration, follow the streamed
+output after `Checking AdGuard VPN login status...`. If the status request
+times out, inspect the CLI's own log for DNS/control-plane errors:
 
 ```sh
 sudo docker exec adguard-vpn-1 tail -n 100 /config/.local/share/adguardvpn-cli/app.log
 ```
 
-The startup now bounds the status check and logs a specific timeout rather than
-silently waiting. A timed-out status check prevents Transmission from starting;
-resolve AdGuard VPN endpoint connectivity before retrying.
+The startup bounds the status check to two minutes and shows its output while
+it runs. A timed-out status check prevents Transmission from starting; resolve
+AdGuard VPN endpoint connectivity before retrying.
 
 If you prefer to deploy using SSH instead of the Docker app:
 

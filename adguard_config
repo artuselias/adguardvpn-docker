@@ -72,8 +72,10 @@ adguardvpn_cli config set-telemetry "$reports"
 echo "Checking AdGuard VPN login status..."
 status_file=$(mktemp)
 status_exit=0
-timeout 45 env HOME=/config /usr/local/bin/adguardvpn-cli status > "$status_file" 2>&1 || status_exit=$?
-cat "$status_file"
+set +e
+timeout --foreground 120 env HOME=/config /usr/local/bin/adguardvpn-cli status 2>&1 | tee "$status_file"
+status_exit=${PIPESTATUS[0]}
+set -e
 
 if grep -Eiq 'not logged in|not authenticated|login required' "$status_file"; then
   rm -f "$status_file"
