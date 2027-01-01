@@ -45,6 +45,54 @@ The AdGuard VPN CLI version is pinned by `ADGUARDVPN_VERSION` (default
 `1.9.4`). Set a newer release in `.env` to upgrade it, then rebuild the image.
 The LinuxServer Transmission base image follows its `latest` tag.
 
+## UGREEN NAS (UGOS Pro)
+
+Use the Docker app's **Project** (Compose stack), not its manually-created
+single-container form. The stack needs the complete project folder because it
+builds a local image and includes custom startup scripts. A
+[community report for a DXP2800](https://github.com/FabioCuccaro/ugreen_tailscale/blob/main/docker-compose.yml)
+confirms UGOS accepted Compose `devices` and `cap_add` there; exact UI behavior
+can vary by UGOS version and NAS model.
+
+1. In the Docker app, create a Project and choose a project directory on a
+   storage volume, for example `/volume1/docker/adguardvpn-docker`. Put the
+   repository files there, including `Dockerfile` and `docker-compose.yml`.
+   Do not paste only the Compose YAML: the local build context is required.
+2. Create `.env` in that directory. Set `DOWNLOADS_PATH` to an existing
+   absolute folder on the NAS, for example `/volume1/downloads`. Do not use a
+   path from another computer.
+3. Before starting the project, verify over SSH that the NAS exposes the TUN
+   device:
+
+   ```sh
+   test -c /dev/net/tun && echo "TUN device available"
+   ```
+
+4. The default web port is loopback-only. If you want to open Transmission
+   from another LAN device, change the `9091` mapping in
+   `docker-compose.yml` to `"9091:9091"` before starting, then restrict access
+   to your trusted LAN using the NAS firewall. Do not expose it to the Internet.
+5. Start/build the Project in the Docker app. The compose service must retain
+   both `devices: /dev/net/tun:/dev/net/tun` and `cap_add: NET_ADMIN`; do not
+   replace them with `privileged: true`.
+6. Follow the first-run login link in the project logs. Open Transmission from
+   a computer on your LAN using `http://<NAS-LAN-IP>:9091/transmission/web/`.
+
+If the Docker app cannot build the local project or rejects Compose fields,
+enable SSH in UGOS Pro and run the project's Compose commands from its folder:
+
+```sh
+cd /volume1/docker/adguardvpn-docker
+docker compose config
+docker compose up --build -d
+docker compose logs -f
+```
+
+If `/dev/net/tun` is missing or the NAS kernel refuses `NET_ADMIN`, this
+deployment cannot provide the required VPN tunnel and firewall on that model/
+configuration. Do not work around that by enabling privileged mode; use a
+supported NAS/kernel or run the VPN gateway on a separate Linux host.
+
 ## Use and verification
 
 The Transmission web interface is available on the host at

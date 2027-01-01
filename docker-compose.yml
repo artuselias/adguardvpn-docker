@@ -1,4 +1,3 @@
-name: adguard-vpn
 services:
     adguard-vpn:
         build:
@@ -18,8 +17,6 @@ services:
             - .env
         volumes:
             - ./config:/config
-            - type: bind
-              source: "${DOWNLOADS_PATH:?Set DOWNLOADS_PATH in .env}"
-              target: '/downloads'
+            - "${DOWNLOADS_PATH}:/downloads"
         image: adguard-vpn
         restart: unless-stopped
