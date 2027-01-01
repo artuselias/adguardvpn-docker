@@ -91,6 +91,14 @@ can vary by UGOS version and NAS model.
    test -c /dev/net/tun && echo "TUN device available"
    ```
 
+   The UGREEN Compose file uses `192.168.2.1` as DNS because that is the
+   router resolver in this setup. If your router/NAS uses another DNS address,
+   replace that value in `docker-compose.ugreen.yml` with the resolver shown
+   by `cat /etc/resolv.conf` on the NAS. Avoid filtered DNS resolvers that
+   return `REFUSED` for `api.adguard.io` or `auth.adguard.io`; AdGuard VPN
+   needs `api.adguard.io` to create the browser login link. The standard
+   Compose file leaves DNS to Docker's configured resolver.
+
 4. Create the bind-mount directories before deploying, and check their numeric
    owner/group IDs:
 
@@ -122,17 +130,38 @@ can vary by UGOS version and NAS model.
    Port `9091` is available only after the VPN is authorized and its tunnel
    firewall setup succeeds.
 
-If the logs stop after printing AdGuard VPN configuration, follow the streamed
-output after `Checking AdGuard VPN login status...`. If the status request
-times out, inspect the CLI's own log for DNS/control-plane errors:
+If login reports `Failed to get auth link`, check the router resolver from the
+same Docker bridge network:
 
 ```sh
-sudo docker exec adguard-vpn-1 tail -n 100 /config/.local/share/adguardvpn-cli/app.log
+sudo docker run --rm --network bridge --dns 192.168.2.1 \
+  --entrypoint /bin/busybox adguard-vpn:1.9.4 nslookup api.adguard.io
+sudo docker run --rm --network bridge --dns 192.168.2.1 \
+  --entrypoint /bin/busybox adguard-vpn:1.9.4 nslookup auth.adguard.io
 ```
 
-The startup bounds the status check to two minutes and shows its output while
-it runs. A timed-out status check prevents Transmission from starting; resolve
-AdGuard VPN endpoint connectivity before retrying.
+Replace `192.168.2.1` with the resolver configured in the project's Compose
+file. A successful query should return one or more IP addresses. If it times
+out or returns `REFUSED`, check the NAS/router resolver directly with
+`getent hosts api.adguard.io`, then fix DNS forwarding/filtering or choose an
+unfiltered resolver. Edit the Project's Compose configuration in the UGREEN
+app and redeploy/recreate the service so the DNS change takes effect. No image
+rebuild is needed.
+
+To see container logs, use the Compose project from its directory rather than
+assuming a generated container name:
+
+```sh
+sudo docker compose -f docker-compose.ugreen.yml logs -f
+```
+
+For the CLI's detailed log, find the actual container name with
+`sudo docker ps -a` and then run:
+
+```sh
+sudo docker logs <container-name>
+sudo docker exec <container-name> tail -n 100 /config/.local/share/adguardvpn-cli/app.log
+```
 
 If you prefer to deploy using SSH instead of the Docker app:
 
@@ -213,11 +242,11 @@ sudo docker compose restart adguard-vpn
 ```
 
 The firewall applies to Transmission's container user and permits replies to
-the Docker gateway for the loopback-bound web UI. DNS via Docker's local
-resolver is blocked for Transmission to avoid bypassing the tunnel; Compose
-configures AdGuard DNS directly instead. The VPN client itself can use the
-container's physical interface to reach its VPN endpoints. This is a
-container-level policy; it does not change firewall rules on the Docker host.
+the Docker gateway for the loopback-bound web UI. It blocks Transmission's
+queries to Docker's local DNS stub to prevent DNS forwarding outside the VPN;
+the VPN client itself can use the container's physical interface for its
+control-plane requests and tunnel setup. This is a container-level policy; it
+does not change firewall rules on the Docker host.
 
 ## Configuration
 

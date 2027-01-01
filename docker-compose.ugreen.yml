@@ -7,9 +7,10 @@ services:
             - NET_ADMIN
         devices:
             - /dev/net/tun:/dev/net/tun
+        # Use the NAS/router resolver; AdGuard DNS can refuse api.adguard.io,
+        # which the VPN CLI needs to create the login link.
         dns:
-            - 94.140.14.14
-            - 94.140.15.15
+            - 192.168.2.1
         environment:
             ADGUARD_SEND_REPORTS: "off"
             ADGUARD_LOCATION: ""
