@@ -3,6 +3,11 @@ set -Eeuo pipefail
 
 source /functions.sh
 
+if ! chmod 755 /etc; then
+  echo "Unable to make /etc searchable by the unprivileged Transmission user." >&2
+  exit 1
+fi
+
 nft delete table inet adguardvpn 2>/dev/null || true
 transmission_uid=$(id -u abc)
 rpc_port=$(jq -er '.["rpc-port"] // 9091' /config/settings.json)

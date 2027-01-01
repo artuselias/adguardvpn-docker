@@ -147,6 +147,13 @@ is preserved. If the startup check still fails, inspect
 port `9091` intentionally stay unavailable until the TUN interface is up and
 allowed by the firewall.
 
+The init script also restores `/etc` to mode `755` before starting services.
+This is needed if the NAS/runtime changes it to `770`: the unprivileged
+Transmission user must be able to traverse `/etc` so musl can read its optional
+loader search-path file. Otherwise the loader reports shared libraries as
+unavailable and Transmission cannot start, even when the library files
+themselves are readable.
+
 If login reports `Failed to get auth link`, check the router resolver from the
 same Docker bridge network:
 
