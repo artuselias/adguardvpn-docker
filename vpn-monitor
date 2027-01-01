@@ -1,0 +1,23 @@
+#!/usr/bin/with-contenv bash
+set -Eeuo pipefail
+source /functions.sh
+
+service=/run/service/svc-transmission
+state=unknown
+
+while true; do
+    if vpn_is_connected && vpn_tunnel_is_permitted; then
+        if [[ $state != running ]]; then
+            echo "VPN connected with tunnel egress permitted; enabling Transmission."
+            s6-svc -u "$service"
+            state=running
+        fi
+    else
+        if [[ $state != stopped ]]; then
+            echo "VPN unavailable; stopping Transmission. The firewall continues blocking its non-tunnel egress." >&2
+            s6-svc -d "$service"
+            state=stopped
+        fi
+    fi
+    sleep 4
+done

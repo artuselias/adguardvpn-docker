@@ -1,8 +1,15 @@
 #!/usr/bin/with-contenv bash
-# shellcheck shell=bash
+set -Eeuo pipefail
+source /functions.sh
 
-PORT=$(jq '.["rpc-port"]' /config/settings.json)
+PORT=$(jq -er '.["rpc-port"] // 9091' /config/settings.json)
+while true; do
+    if vpn_is_connected && vpn_tunnel_is_permitted; then
+        break
+    fi
+    sleep 4
+done
 
-s6-notifyoncheck -d -n 300 -w 1000 -c "nc -z localhost ${PORT:-9091}" \
+exec s6-notifyoncheck -d -n 300 -w 1000 -c "nc -z localhost ${PORT}" \
     s6-setuidgid abc /usr/bin/transmission-daemon \
     -g /config -f --paused

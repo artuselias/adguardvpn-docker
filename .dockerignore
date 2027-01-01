@@ -1,0 +1,5 @@
+.env
+.git
+/config
+/downloads
+*.log

@@ -1,0 +1,22 @@
+services:
+    adguard-vpn:
+        image: adguard-vpn:1.9.4
+        ports:
+            - "9091:9091"
+        cap_add:
+            - NET_ADMIN
+        devices:
+            - /dev/net/tun:/dev/net/tun
+        # Use the NAS/router resolver; AdGuard DNS can refuse api.adguard.io,
+        # which the VPN CLI needs to create the login link.
+        dns:
+            - 192.168.2.1
+        environment:
+            ADGUARD_SEND_REPORTS: "off"
+            ADGUARD_LOCATION: ""
+            PUID: "1000"
+            PGID: "1000"
+        volumes:
+            - ./config:/config
+            - ./downloads:/downloads
+        restart: unless-stopped

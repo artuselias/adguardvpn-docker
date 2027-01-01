@@ -1,23 +1,22 @@
-name: adguard-vpn
 services:
     adguard-vpn:
-        build: .
+        build:
+            context: .
+            args:
+                ADGUARDVPN_VERSION: ${ADGUARDVPN_VERSION:-1.9.4}
         ports:
-            - 9091:9091
-            - 51413:51413
-        container_name: adguard-vpn
-        privileged: true
-        security_opt:
-              - apparmor:unconfined
-        env_file:
-            - .env
+            - "127.0.0.1:9091:9091"
+        cap_add:
+            - NET_ADMIN
+        devices:
+            - /dev/net/tun:/dev/net/tun
+        environment:
+            ADGUARD_SEND_REPORTS: "${ADGUARD_SEND_REPORTS:-off}"
+            ADGUARD_LOCATION: "${ADGUARD_LOCATION:-}"
+            PUID: "${PUID:-1000}"
+            PGID: "${PGID:-1000}"
         volumes:
             - ./config:/config
-            - /var/run/docker.sock:/var/run/docker.sock
-            - type: bind
-              source: '${DOWNLOADS_PATH}'
-              target: '/downloads'
+            - ./downloads:/downloads
         image: adguard-vpn
         restart: unless-stopped
-#volumes:
-#    transmission_config:
